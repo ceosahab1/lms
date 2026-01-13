@@ -1,0 +1,94 @@
+version: "3.8"
+name: lms-gcloud
+
+# Optimized for Google Cloud Always-Free Tier
+# Uses Cloud SQL (external) instead of mariadb container
+# Reduces memory footprint on e2-micro VM
+
+services:
+  redis:
+    image: redis:alpine
+    container_name: lms-redis
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frappe:
+    image: frappe/bench:latest
+    container_name: lms-frappe
+    command: bash /workspace/init-gcloud.sh
+    environment:
+      - SHELL=/bin/bash
+      - DB_HOST=${DB_HOST:-cloudsql-ip}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_NAME=lms
+      - DB_USER=${DB_USER:-lms-user}
+      - DB_PASSWORD=${DB_PASSWORD:-changeme}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - FRAPPE_USER_PASSWORD=${FRAPPE_USER_PASSWORD:-admin}
+      - SITE_NAME=${SITE_NAME:-lms.localhost}
+      - DEVELOPER_MODE=${DEVELOPER_MODE:-0}
+    working_dir: /home/frappe
+    volumes:
+      - .:/workspace
+      - frappe-apps:/home/frappe/frappe-bench/apps
+      - frappe-sites:/home/frappe/frappe-bench/sites
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/method/frappe.client.get_list?doctype=DocType&fields=[\"name\"]&limit_page_length=1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Optional: Caddy reverse proxy (auto HTTPS)
+  caddy:
+    image: caddy:2-alpine
+    container_name: lms-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      - DOMAIN=${DOMAIN:-lms.localhost}
+    depends_on:
+      - frappe
+    healthcheck:
+      test: ["CMD", "caddy", "version"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  redis-data:
+    driver: local
+  frappe-apps:
+    driver: local
+  frappe-sites:
+    driver: local
+  caddy-data:
+    driver: local
+  caddy-config:
+    driver: local
+
+networks:
+  default:
+    name: lms-network

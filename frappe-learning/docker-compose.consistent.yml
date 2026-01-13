@@ -1,0 +1,72 @@
+version: "3.7"
+name: lms
+services:
+  mariadb:
+    image: mariadb:10.8
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --skip-innodb-read-only-compressed
+      - --innodb-buffer-pool-size=512M
+      - --innodb-log-file-size=256M
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123}
+      MYSQL_DATABASE: ${DB_NAME:-lms_database}
+      MYSQL_USER: ${DB_USER:-lms_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-lms_password}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ./backups:/backups
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 10s
+      retries: 5
+      interval: 30s
+
+  redis:
+    image: redis:alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      timeout: 10s
+      retries: 5
+      interval: 30s
+
+  frappe:
+    image: frappe/bench:latest
+    command: bash /workspace/init-consistent.sh
+    environment:
+      - SHELL=/bin/bash
+      - SITE_NAME=${SITE_NAME:-lms.localhost}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
+      - DEVELOPER_MODE=${DEVELOPER_MODE:-1}
+    working_dir: /home/frappe
+    volumes:
+      - .:/workspace
+      - frappe-sites:/home/frappe/frappe-bench/sites
+      - frappe-apps:/home/frappe/frappe-bench/apps
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000"]
+      timeout: 10s
+      retries: 5
+      interval: 30s
+
+volumes:
+  mariadb-data:
+  redis-data:
+  frappe-sites:
+  frappe-apps:
