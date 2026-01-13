@@ -353,8 +353,10 @@ import { capture, startRecording, stopRecording } from '@/telemetry'
 import { useOnboarding } from 'frappe-ui/frappe'
 import { sessionStore } from '../stores/session'
 import {
-	openSettings,
+	escapeHTML,
 	getMetaInfo,
+	openSettings,
+	sanitizeHTML,
 	updateMetaInfo,
 	validateFile,
 } from '@/utils'
@@ -537,7 +539,18 @@ const imageResource = createResource({
 	},
 })
 
+const validateFields = () => {
+	course.description = sanitizeHTML(course.description)
+
+	Object.keys(course).forEach((key) => {
+		if (key != 'description' && typeof course[key] === 'string') {
+			course[key] = escapeHTML(course[key])
+		}
+	})
+}
+
 const submitCourse = () => {
+	validateFields()
 	if (courseResource.data) {
 		editCourse()
 	} else {
