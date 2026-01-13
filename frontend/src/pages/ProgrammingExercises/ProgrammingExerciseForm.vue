@@ -25,7 +25,7 @@
 						:required="true"
 					/>
 					<ChildTable
-						v-model="testCases.data"
+						v-model="exercise.test_cases"
 						:label="__('Test Cases')"
 						:columns="testCaseColumns"
 						:required="true"
@@ -105,8 +105,6 @@
 	</Dialog>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { escapeHTML } from '@/utils'
 import {
 	Button,
 	createListResource,
@@ -115,13 +113,14 @@ import {
 	TextEditor,
 	toast,
 } from 'frappe-ui'
+import { computed, ref, watch } from 'vue'
 import {
 	ProgrammingExercise,
 	ProgrammingExercises,
 	TestCase,
 } from '@/types/programming-exercise'
-import { ClipboardList, Play, Trash2 } from 'lucide-vue-next'
 import ChildTable from '@/components/Controls/ChildTable.vue'
+import { ClipboardList, Play, Trash2 } from 'lucide-vue-next'
 
 const show = defineModel()
 const exercises = defineModel<ProgrammingExercises>('exercises')
@@ -179,7 +178,9 @@ const testCases = createListResource({
 	fields: ['input', 'expected_output', 'name'],
 	cache: ['testCases', props.exerciseID],
 	parent: 'LMS Programming Exercise',
-	orderBy: 'idx',
+	onSuccess(data: TestCase[]) {
+		exercise.value.test_cases = data
+	},
 })
 
 const fetchTestCases = () => {
@@ -193,19 +194,7 @@ const fetchTestCases = () => {
 	testCases.reload()
 }
 
-const validateTitle = () => {
-	exercise.value.title = escapeHTML(exercise.value.title.trim())
-}
-
 const saveExercise = (close: () => void) => {
-	exercise.value.test_cases = testCases.data.map(
-		(tc: TestCase, index: number) => ({
-			input: tc.input,
-			expected_output: tc.expected_output,
-			idx: index + 1,
-		})
-	)
-	validateTitle()
 	if (props.exerciseID == 'new') createNewExercise(close)
 	else updateExercise(close)
 }

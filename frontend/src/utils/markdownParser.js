@@ -6,8 +6,8 @@ export class Markdown {
 		this.api = api
 		this.data = data || {}
 		this.config = config || {}
-		this.readOnly = readOnly
 		this.text = data.text || ''
+		this.readOnly = readOnly
 		this.placeholder = __("Type '/' for commands or select text to format")
 	}
 
@@ -30,28 +30,65 @@ export class Markdown {
 
 		const div = document.createElement('div')
 		app.mount(div)
-		return { title: '', icon: div.innerHTML }
+		return {
+			title: '',
+			icon: div.innerHTML,
+		}
+	}
+
+	onPaste(event) {
+		const data = {
+			text: event.detail.data.innerHTML,
+		}
+
+		this.data = data
+		window.requestAnimationFrame(() => {
+			if (!this.wrapper) {
+				return
+			}
+			this.wrapper.innerHTML = this.data.text || ''
+		})
 	}
 
 	static get pasteConfig() {
-		return { tags: ['P'] }
+		return {
+			tags: ['P'],
+		}
 	}
 
 	render() {
 		this.wrapper = document.createElement('div')
 		this.wrapper.classList.add('cdx-block', 'ce-paragraph')
-		this.wrapper.contentEditable = !this.readOnly
-		this.wrapper.dataset.placeholder = this.placeholder
 		this.wrapper.innerHTML = this.text
 
 		if (!this.readOnly) {
+			this.wrapper.contentEditable = true
+			this.wrapper.innerHTML = this.text
+
 			this.wrapper.addEventListener('focus', () =>
 				this._togglePlaceholder()
 			)
 			this.wrapper.addEventListener('blur', () =>
 				this._togglePlaceholder()
 			)
-			this.wrapper.addEventListener('keydown', (e) => this._onKeyDown(e))
+
+			this.wrapper.addEventListener('input', (event) => {
+				this._togglePlaceholder()
+				let value = event.target.textContent
+				if (event.keyCode === 32 && value.startsWith('#')) {
+					this.convertToHeader(event, value)
+				} else if (event.keyCode == 189) {
+					this.convertBlock('list', {
+						style: 'unordered',
+					})
+				} else if (/^[a-zA-Z]/.test(event.key)) {
+					this.convertBlock('paragraph', {
+						text: value,
+					})
+				} else if (event.keyCode === 13 || event.keyCode === 190) {
+					this.parseContent(event)
+				}
+			})
 		}
 
 		return this.wrapper
@@ -62,9 +99,10 @@ export class Markdown {
 			'.cdx-block.ce-paragraph[data-placeholder]'
 		)
 		blocks.forEach((block) => {
-			if (block !== this.wrapper) delete block.dataset.placeholder
+			if (block !== this.wrapper) {
+				delete block.dataset.placeholder
+			}
 		})
-
 		if (this.wrapper.innerHTML.trim() === '') {
 			this.wrapper.dataset.placeholder = this.placeholder
 		} else {
@@ -72,107 +110,102 @@ export class Markdown {
 		}
 	}
 
-	_onKeyDown(event) {
-		const text = this.wrapper.textContent
+	convertToHeader(event, value) {
+		event.preventDefault()
+		if (['#', '##', '###', '####', '#####', '######'].includes(value)) {
+			let level = value.length
+			event.target.textContent = ''
+			this.convertBlock('header', {
+				level: level,
+			})
+		}
+	}
 
-		if (event.key === ' ' && /^#{1,6}$/.test(text)) {
-			event.preventDefault()
-			const level = text.length
+	parseContent(event) {
+		event.preventDefault()
+		let previousLine = this.wrapper.textContent
+		if (event.keyCode === 190) {
+			previousLine = previousLine + '.'
+		}
+
+		if (previousLine && this.hasImage(previousLine)) {
 			this.wrapper.textContent = ''
-			this._convertBlock('header', { level })
-		} else if (event.key === ' ' && text === '-') {
-			event.preventDefault()
-			this.wrapper.textContent = ''
-			this._convertBlock('list', {
+			this.convertBlock('image')
+		} else if (previousLine && this.hasLink(previousLine)) {
+			const { text, url } = this.extractLink(previousLine)
+			const anchorTag = `<a href="${url}" target="_blank">${text}</a>`
+			this.convertBlock('paragraph', {
+				text: previousLine.replace(/\[.+?\]\(.+?\)/, anchorTag),
+			})
+		} else if (previousLine && previousLine.startsWith('- ')) {
+			this.convertBlock('list', {
 				style: 'unordered',
-				items: [{ content: '' }],
+				items: [
+					{
+						content: previousLine.replace('- ', ''),
+					},
+				],
 			})
-		} else if (event.key === ' ' && /^1\.$/.test(text)) {
-			event.preventDefault()
-			this.wrapper.textContent = ''
-			this._convertBlock('list', {
+		} else if (previousLine && previousLine.startsWith('1.')) {
+			this.convertBlock('list', {
 				style: 'ordered',
-				items: [{ content: '' }],
+				items: [
+					{
+						content: previousLine.replace('1.', ''),
+					},
+				],
 			})
-		} else if (this._isEmbed(text) && event.key === 'Enter') {
-			event.preventDefault()
+		} else if (previousLine && this.canBeEmbed(previousLine)) {
 			this.wrapper.textContent = ''
-			this._convertBlock('embed', { source: text })
-		} else if (event.key === 'Enter') {
-			setTimeout(() => this._checkMarkdownAfterEnter(), 0)
-		}
-	}
-
-	_checkMarkdownAfterEnter() {
-		const text = this.wrapper.textContent.trim()
-
-		if (this._isImage(text)) {
-			this._convertBlock('image', {
-				file: { url: this._extractImage(text).url },
+			this.convertBlock('embed', {
+				source: previousLine,
+			})
+		} else {
+			this.convertBlock('paragraph', {
+				text: previousLine,
 			})
 		}
 	}
 
-	async _convertBlock(type, data) {
+	async convertBlock(type, data, index = null) {
 		const currentIndex = this.api.blocks.getCurrentBlockIndex()
 		const currentBlock = this.api.blocks.getBlockByIndex(currentIndex)
-
-		if (!currentBlock) return
-
 		await this.api.blocks.convert(currentBlock.id, type, data)
-
-		setTimeout(() => {
-			const newIndex = this.api.blocks.getCurrentBlockIndex()
-			const newBlock = this.api.blocks.getBlockByIndex(newIndex)
-
-			if (newBlock && newBlock.holder) {
-				const holder = newBlock.holder.querySelector(
-					'[contenteditable="true"]'
-				)
-				if (holder) {
-					holder.focus()
-					// Place caret at end
-					const range = document.createRange()
-					range.selectNodeContents(holder)
-					range.collapse(false)
-					const sel = window.getSelection()
-					sel.removeAllRanges()
-					sel.addRange(range)
-				} else {
-					this.api.caret.focus(true)
-				}
-			} else {
-				this.api.caret.focus(true)
-			}
-		}, 0)
+		this.api.caret.focus(true)
 	}
 
 	save(blockContent) {
-		return { text: blockContent.innerHTML }
+		return {
+			text: blockContent.innerHTML,
+		}
 	}
 
-	_isImage(text) {
-		return /!\[.+?\]\(.+?\)/.test(text)
+	hasImage(line) {
+		return /!\[.+?\]\(.+?\)/.test(line)
 	}
 
-	_extractImage(text) {
-		const match = text.match(/!\[(.+?)\]\((.+?)\)/)
-		if (match) return { alt: match[1], url: match[2] }
+	extractImage(line) {
+		const match = line.match(/!\[(.+?)\]\((.+?)\)/)
+		if (match) {
+			return { alt: match[1], url: match[2] }
+		}
 		return { alt: '', url: '' }
 	}
 
-	_isLink(text) {
-		return /\[.+?\]\(.+?\)/.test(text)
+	hasLink(line) {
+		return /\[.+?\]\(.+?\)/.test(line)
 	}
 
-	_extractLink(text) {
-		const match = text.match(/\[(.+?)\]\((.+?)\)/)
-		if (match) return { text: match[1], url: match[2] }
+	extractLink(line) {
+		const match = line.match(/\[(.+?)\]\((.+?)\)/)
+		if (match) {
+			return { text: match[1], url: match[2] }
+		}
 		return { text: '', url: '' }
 	}
 
-	_isEmbed(text) {
-		return /^https?:\/\/.+/.test(text.trim())
+	canBeEmbed(line) {
+		return /^https?:\/\/.+/.test(line.trim())
 	}
 }
 

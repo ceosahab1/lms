@@ -15,20 +15,15 @@
   "payment_for_document",
   "payment_received",
   "payment_for_certificate",
-  "member_consent",
   "payment_details_section",
-  "original_amount",
-  "discount_amount",
+  "currency",
   "amount",
   "amount_with_gst",
   "column_break_yxpl",
-  "currency",
-  "coupon",
-  "coupon_code",
+  "order_id",
+  "payment_id",
   "billing_details_section",
   "address",
-  "payment_id",
-  "order_id",
   "column_break_monu",
   "gstin",
   "pan"
@@ -51,19 +46,6 @@
    "label": "Amount",
    "options": "currency",
    "reqd": 1
-  },
-  {
-   "fieldname": "coupon",
-   "fieldtype": "Link",
-   "label": "Coupon",
-   "options": "LMS Coupon"
-  },
-  {
-   "depends_on": "coupon",
-   "fieldname": "discount_amount",
-   "fieldtype": "Currency",
-   "label": "Discount Amount",
-   "options": "currency"
   },
   {
    "fieldname": "currency",
@@ -136,6 +118,12 @@
    "reqd": 1
   },
   {
+   "depends_on": "eval:doc.currency == \"INR\";",
+   "fieldname": "amount_with_gst",
+   "fieldtype": "Currency",
+   "label": "Amount with GST"
+  },
+  {
    "fieldname": "payment_for_document_type",
    "fieldtype": "Select",
    "label": "Payment for Document Type",
@@ -161,33 +149,6 @@
    "fieldtype": "Check",
    "in_standard_filter": 1,
    "label": "Payment for Certificate"
-  },
-  {
-   "depends_on": "coupon",
-   "fetch_from": "coupon.code",
-   "fieldname": "coupon_code",
-   "fieldtype": "Data",
-   "label": "Coupon Code",
-   "read_only": 1
-  },
-  {
-   "depends_on": "eval:doc.currency == \"INR\"",
-   "fieldname": "amount_with_gst",
-   "fieldtype": "Currency",
-   "label": "Amount with GST"
-  },
-  {
-   "depends_on": "coupon",
-   "fieldname": "original_amount",
-   "fieldtype": "Currency",
-   "label": "Original Amount",
-   "options": "currency"
-  },
-  {
-   "default": "0",
-   "fieldname": "member_consent",
-   "fieldtype": "Check",
-   "label": "Member Consent"
   }
  ],
  "index_web_pages_for_search": 1,
@@ -201,7 +162,7 @@
    "link_fieldname": "payment"
   }
  ],
- "modified": "2025-12-19 17:55:25.968384",
+ "modified": "2025-09-23 11:04:00.462274",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Payment",

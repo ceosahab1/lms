@@ -2,7 +2,7 @@
 	<Dialog
 		v-model="show"
 		:options="{
-			title: __('Schedule your evaluation'),
+			title: __('Schedule Evaluation'),
 			size: 'xl',
 			actions: [
 				{
@@ -14,68 +14,64 @@
 		}"
 	>
 		<template #body-content>
-			<div class="flex flex-col gap-4 text-base max-h-[60vh]">
-				<FormControl
-					v-model="evaluation.course"
-					type="select"
-					:label="__('Course')"
-					:options="getCourses()"
-				/>
-				<div v-if="slots.data?.length" class="space-y-4 overflow-y-auto mt-4">
-					<div class="text-ink-gray-9 font-medium">
-						{{ __('Available Slots') }}
+			<div class="flex flex-col gap-4">
+				<div>
+					<div class="mb-1.5 text-sm text-ink-gray-5">
+						{{ __('Course') }}
 					</div>
-					<div class="space-y-5">
-						<div v-for="row in slots.data" class="space-y-2">
-							<div class="flex items-center text-ink-gray-7 space-x-2">
-								<Calendar class="size-3" />
-								<div class="text-ink-gray-9">
-									{{ dayjs(row.date).format('DD MMMM YYYY') }}
-								</div>
-								<div>&middot;</div>
-								<div class="text-ink-gray-5">
-									{{ row.day }}
-								</div>
-							</div>
-							<div class="grid grid-cols-3 gap-2">
-								<div
-									v-for="slot in row.slots"
-									class="text-base text-center border rounded-md text-ink-gray-8 p-2 cursor-pointer text-ink-gray-7 hover:bg-surface-gray-2 hover:border-outline-gray-3"
-									@click="saveSlot(slot, row)"
-									:class="{
-										'border-outline-gray-4 text-ink-gray-9':
-											evaluation.date == row.date &&
-											evaluation.start_time == slot.start_time,
-									}"
-								>
-									{{ formatTime(slot.start_time) }} -
-									{{ formatTime(slot.end_time) }}
-								</div>
+					<Select v-model="evaluation.course" :options="getCourses()" />
+				</div>
+				<div>
+					<div class="mb-1.5 text-sm text-ink-gray-5">
+						{{ __('Date') }}
+					</div>
+					<FormControl
+						type="date"
+						v-model="evaluation.date"
+						:min="
+							dayjs()
+								.add(dayjs.duration({ days: 1 }))
+								.format('YYYY-MM-DD')
+						"
+					/>
+				</div>
+				<div v-if="slots.data?.length">
+					<div class="mb-1.5 text-sm text-ink-gray-5">
+						{{ __('Select a slot') }}
+					</div>
+					<div class="grid grid-cols-2 gap-2">
+						<div v-for="slot in slots.data">
+							<div
+								class="text-base text-center border rounded-md text-ink-gray-8 bg-surface-gray-3 p-2 cursor-pointer"
+								@click="saveSlot(slot)"
+								:class="{
+									'border-outline-gray-4':
+										evaluation.start_time == slot.start_time,
+								}"
+							>
+								{{ formatTime(slot.start_time) }} -
+								{{ formatTime(slot.end_time) }}
 							</div>
 						</div>
 					</div>
 				</div>
-				<div v-else class="text-ink-red-3">
-					{{ __('No slots available for the selected course.') }}
+				<div
+					v-else-if="evaluation.course && evaluation.date"
+					class="text-sm italic text-ink-red-4"
+				>
+					{{ __('No slots available for this date.') }}
 				</div>
 			</div>
 		</template>
 	</Dialog>
 </template>
 <script setup>
-import {
-	call,
-	createResource,
-	dayjs,
-	Dialog,
-	FormControl,
-	toast,
-} from 'frappe-ui'
-import { ref, watch, inject } from 'vue'
-import { Calendar } from 'lucide-vue-next'
+import { Dialog, createResource, Select, FormControl, toast } from 'frappe-ui'
+import { reactive, watch, inject } from 'vue'
 import { formatTime } from '@/utils/'
 
 const user = inject('$user')
+const dayjs = inject('$dayjs')
 const show = defineModel()
 const evaluations = defineModel('reloadEvals')
 
@@ -94,7 +90,7 @@ const props = defineProps({
 	},
 })
 
-const evaluation = ref({
+const evaluation = reactive({
 	course: '',
 	date: '',
 	start_time: '',
@@ -104,28 +100,48 @@ const evaluation = ref({
 	member: user.data.name,
 })
 
+const createEvaluation = createResource({
+	url: 'frappe.client.insert',
+	makeParams(values) {
+		return {
+			doc: {
+				doctype: 'LMS Certificate Request',
+				batch_name: values.batch,
+				...values,
+			},
+		}
+	},
+})
+
 function submitEvaluation(close) {
-	if (!evaluation.value.date || !evaluation.value.start_time) {
-		toast.warning(__('Please select a slot for your evaluation.'), {
-			duration: 10,
-		})
-		return
-	}
-	call('frappe.client.insert', {
-		doc: {
-			doctype: 'LMS Certificate Request',
-			batch_name: evaluation.value.batch,
-			...evaluation.value,
+	createEvaluation.submit(evaluation, {
+		validate() {
+			if (!evaluation.course) {
+				return 'Please select a course.'
+			}
+			if (!evaluation.date) {
+				return 'Please select a date.'
+			}
+			if (!evaluation.start_time) {
+				return 'Please select a slot.'
+			}
+			if (dayjs(evaluation.date).isBefore(dayjs(), 'day')) {
+				return 'Please select a future date.'
+			}
+			if (dayjs(evaluation.date).isAfter(dayjs(props.endDate), 'day')) {
+				return `Please select a date before the end date ${dayjs(
+					props.endDate
+				).format('DD MMMM YYYY')}.`
+			}
 		},
-	})
-		.then(() => {
+		onSuccess() {
 			evaluations.value.reload()
 			close()
-		})
-		.catch((err) => {
-			console.log(err.messages?.[0] || err)
-			toast.warning(__(err.messages?.[0] || err), { duration: 20 })
-		})
+		},
+		onError(err) {
+			toast.warning(__(err.messages?.[0] || err))
+		},
+	})
 }
 
 const getCourses = () => {
@@ -140,7 +156,7 @@ const getCourses = () => {
 	}
 
 	if (courses.length === 1) {
-		evaluation.value.course = courses[0].value
+		evaluation.course = courses[0].value
 	}
 
 	return courses
@@ -151,22 +167,34 @@ const slots = createResource({
 	makeParams(values) {
 		return {
 			course: values.course,
+			date: values.date,
 			batch: props.batch,
 		}
 	},
 })
 
 watch(
-	() => evaluation.value.course,
-	(course) => {
-		slots.reload(evaluation.value)
+	() => evaluation.date,
+	(date) => {
+		evaluation.start_time = ''
+		if (date && evaluation.course) {
+			slots.submit(evaluation)
+		}
 	}
 )
 
-const saveSlot = (slot, row) => {
-	evaluation.value.start_time = slot.start_time
-	evaluation.value.end_time = slot.end_time
-	evaluation.value.date = row.date
-	evaluation.value.day = row.day
+watch(
+	() => evaluation.course,
+	(course) => {
+		evaluation.date = ''
+		evaluation.start_time = ''
+		slots.reset()
+	}
+)
+
+const saveSlot = (slot) => {
+	evaluation.start_time = slot.start_time
+	evaluation.end_time = slot.end_time
+	evaluation.day = slot.day
 }
 </script>

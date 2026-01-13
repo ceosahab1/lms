@@ -21,10 +21,8 @@
 								:style="
 									modelValue
 										? {
-												backgroundColor: getColor(
-													modelValue.toLowerCase(),
-													400
-												),
+												backgroundColor:
+													theme.backgroundColor[modelValue.toLowerCase()][400],
 										  }
 										: {}
 								"
@@ -57,7 +55,8 @@
 							:key="color"
 							class="size-5 rounded-full cursor-pointer"
 							:style="{
-								backgroundColor: getColor(color.toLowerCase(), 400),
+								backgroundColor:
+									theme.backgroundColor[color.toLowerCase()][400],
 							}"
 							@click="
 								(e) => {
@@ -80,7 +79,7 @@
 import { Button, FormControl, Popover } from 'frappe-ui'
 import { computed } from 'vue'
 import { Palette, X } from 'lucide-vue-next'
-import { getColor } from '@/utils'
+import { theme } from '@/utils/theme'
 
 const emit = defineEmits(['update:modelValue', 'change'])
 

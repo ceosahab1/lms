@@ -30,14 +30,14 @@
 				<div class="notification text-ink-gray-7" v-html="log.subject"></div>
 			</div>
 			<div class="flex items-center space-x-2">
-				<a
+				<Link
 					v-if="log.link"
-					:href="log.link"
+					:to="log.link"
 					@click="(e) => handleMarkAsRead(e, log.name)"
 					class="text-ink-gray-5 font-medium text-sm hover:text-ink-gray-7"
 				>
 					{{ __('View') }}
-				</a>
+				</Link>
 				<Button
 					variant="ghost"
 					v-if="!log.read"
@@ -60,6 +60,7 @@ import {
 	createListResource,
 	createResource,
 	Breadcrumbs,
+	Link,
 	TabButtons,
 	Button,
 	usePageMeta,

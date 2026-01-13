@@ -9,5 +9,5 @@
 	</div>
 </template>
 <script setup>
-import AppSidebar from '@/components/Sidebar/AppSidebar.vue'
+import AppSidebar from './AppSidebar.vue'
 </script>

@@ -1,16 +1,38 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { createResource } from 'frappe-ui'
+import { sessionStore } from './session'
 
 export const useSettings = defineStore('settings', () => {
 	const isSettingsOpen = ref(false)
-	const isCommandPaletteOpen = ref(false)
 	const activeTab = ref(null)
 
-	const settings = createResource({
-		url: 'lms.lms.api.get_lms_settings',
+	const allowGuestAccess = createResource({
+		url: 'lms.lms.api.get_lms_setting',
+		params: { field: 'allow_guest_access' },
 		auto: true,
-		cache: 'LMS Settings',
+		cache: ['allowGuestAccess'],
+	})
+
+	const preventSkippingVideos = createResource({
+		url: 'lms.lms.api.get_lms_setting',
+		params: { field: 'prevent_skipping_videos' },
+		auto: true,
+		cache: ['preventSkippingVideos'],
+	})
+
+	const contactUsEmail = createResource({
+		url: 'lms.lms.api.get_lms_setting',
+		params: { field: 'contact_us_email' },
+		auto: true,
+		cache: ['contactUsEmail'],
+	})
+
+	const contactUsURL = createResource({
+		url: 'lms.lms.api.get_lms_setting',
+		params: { field: 'contact_us_url' },
+		auto: true,
+		cache: ['contactUsURL'],
 	})
 
 	const sidebarSettings = createResource({
@@ -19,17 +41,13 @@ export const useSettings = defineStore('settings', () => {
 		auto: false,
 	})
 
-	const programs = createResource({
-		url: 'lms.lms.utils.get_programs',
-		auto: false,
-	})
-
 	return {
-		activeTab,
 		isSettingsOpen,
-		isCommandPaletteOpen,
-		programs,
-		settings,
+		activeTab,
+		allowGuestAccess,
+		preventSkippingVideos,
+		contactUsEmail,
+		contactUsURL,
 		sidebarSettings,
 	}
 })

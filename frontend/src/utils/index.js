@@ -1,6 +1,6 @@
 import { call, toast } from 'frappe-ui'
 import { useTimeAgo } from '@vueuse/core'
-import colorsJSON from '@/utils/frappe-ui-colors.json'
+import { theme } from '@/utils/theme'
 import { Quiz } from '@/utils/quiz'
 import { Program } from '@/utils/program'
 import { Assignment } from '@/utils/assignment'
@@ -19,7 +19,6 @@ import SimpleImage from '@editorjs/simple-image'
 import Table from '@editorjs/table'
 import Plyr from 'plyr'
 import 'plyr/dist/plyr.css'
-import DOMPurify from 'dompurify'
 
 const readOnlyMode = window.read_only_mode
 
@@ -403,174 +402,44 @@ export function getUserTimezone() {
 }
 
 export function getSidebarLinks() {
-	let links = getSidebarItems()
-
-	links.forEach((link) => {
-		link.items = link.items.filter((item) => {
-			return item.condition ? item.condition() : true
-		})
-	})
-
-	links = links.filter((link) => {
-		return link.items.length > 0
-	})
-
-	return links
-}
-
-const getSidebarItems = () => {
-	const { userResource } = usersStore()
-	const { settings } = useSettings()
-
 	return [
 		{
-			label: 'General',
-			hideLabel: true,
-			items: [
-				{
-					label: 'Home',
-					icon: 'Home',
-					to: 'Home',
-					condition: () => {
-						return userResource?.data
-					},
-				},
-				{
-					label: 'Search',
-					icon: 'Search',
-					to: 'Search',
-					condition: () => {
-						return userResource?.data
-					},
-				},
-				{
-					label: 'Notifications',
-					icon: 'Bell',
-					to: 'Notifications',
-					condition: () => {
-						return userResource?.data
-					},
-				},
+			label: 'Courses',
+			icon: 'BookOpen',
+			to: 'Courses',
+			activeFor: [
+				'Courses',
+				'CourseDetail',
+				'Lesson',
+				'CourseForm',
+				'LessonForm',
 			],
 		},
 		{
-			label: 'Learning',
-			hideLabel: true,
-			items: [
-				{
-					label: 'Courses',
-					icon: 'BookOpen',
-					to: 'Courses',
-					activeFor: [
-						'Courses',
-						'CourseDetail',
-						'Lesson',
-						'CourseForm',
-						'LessonForm',
-					],
-				},
-				{
-					label: 'Programs',
-					icon: 'Route',
-					to: 'Programs',
-					activeFor: ['Programs', 'ProgramDetail'],
-					await: true,
-					condition: () => {
-						return checkIfCanAddProgram()
-					},
-				},
-				{
-					label: 'Batches',
-					icon: 'Users',
-					to: 'Batches',
-					activeFor: ['Batches', 'BatchDetail', 'Batch', 'BatchForm'],
-				},
-				{
-					label: 'Certifications',
-					icon: 'GraduationCap',
-					to: 'CertifiedParticipants',
-					activeFor: ['CertifiedParticipants'],
-				},
-				{
-					label: 'Jobs',
-					icon: 'Briefcase',
-					to: 'Jobs',
-					activeFor: ['Jobs', 'JobDetail'],
-				},
-				{
-					label: 'Statistics',
-					icon: 'TrendingUp',
-					to: 'Statistics',
-					activeFor: ['Statistics'],
-				},
-				{
-					label: 'Contact Us',
-					icon: settings.data?.contact_us_url ? 'Headset' : 'Mail',
-					to: settings.data?.contact_us_url
-						? settings.data?.contact_us_url
-						: settings.data?.contact_us_email,
-					condition: () => {
-						return (
-							settings?.data?.contact_us_email ||
-							settings?.data?.contact_us_url
-						)
-					},
-				},
-			],
+			label: 'Batches',
+			icon: 'Users',
+			to: 'Batches',
+			activeFor: ['Batches', 'BatchDetail', 'Batch', 'BatchForm'],
 		},
 		{
-			label: 'Assessments',
-			hideLabel: true,
-			items: [
-				{
-					label: 'Quizzes',
-					icon: 'CircleHelp',
-					to: 'Quizzes',
-					condition: () => {
-						return isAdmin()
-					},
-				},
-				{
-					label: 'Assignments',
-					icon: 'Pencil',
-					to: 'Assignments',
-					condition: () => {
-						return isAdmin()
-					},
-				},
-				{
-					label: 'Programming Exercises',
-					icon: 'Code',
-					to: 'ProgrammingExercises',
-					condition: () => {
-						return isAdmin()
-					},
-				},
-			],
+			label: 'Certifications',
+			icon: 'GraduationCap',
+			to: 'CertifiedParticipants',
+			activeFor: ['CertifiedParticipants'],
+		},
+		{
+			label: 'Jobs',
+			icon: 'Briefcase',
+			to: 'Jobs',
+			activeFor: ['Jobs', 'JobDetail'],
+		},
+		{
+			label: 'Statistics',
+			icon: 'TrendingUp',
+			to: 'Statistics',
+			activeFor: ['Statistics'],
 		},
 	]
-}
-
-const isAdmin = () => {
-	const { userResource } = usersStore()
-	return (
-		userResource?.data?.is_instructor ||
-		userResource?.data?.is_moderator ||
-		userResource.data?.is_evaluator
-	)
-}
-
-const checkIfCanAddProgram = () => {
-	const { userResource } = usersStore()
-	const { programs } = useSettings()
-	if (!userResource.data) return false
-	if (userResource?.data?.is_moderator || userResource?.data?.is_instructor) {
-		return true
-	}
-	return (
-		programs.data?.enrolled.length > 0 ||
-		programs.data?.published.length > 0
-	)
 }
 
 export function getFormattedDateRange(
@@ -671,26 +540,6 @@ export const escapeHTML = (text) => {
 	)
 }
 
-export const sanitizeHTML = (text) => {
-	text = DOMPurify.sanitize(decodeEntities(text), {
-		ALLOWED_TAGS: [
-			'b',
-			'i',
-			'em',
-			'strong',
-			'a',
-			'p',
-			'br',
-			'ul',
-			'ol',
-			'li',
-			'img',
-		],
-		ALLOWED_ATTR: ['href', 'target', 'src'],
-	})
-	return text
-}
-
 export const canCreateCourse = () => {
 	const { userResource } = usersStore()
 	return (
@@ -742,7 +591,7 @@ const setupPlyrForVideo = (video, players) => {
 				const current_time = player.currentTime
 				const newTime = getTargetTime(player, e)
 				if (
-					useSettings().settings.data?.prevent_skipping_videos &&
+					useSettings().preventSkippingVideos.data &&
 					parseFloat(newTime) > current_time
 				) {
 					e.preventDefault()
@@ -826,7 +675,7 @@ export const getMetaInfo = (type, route, meta) => {
 
 export const updateMetaInfo = (type, route, meta) => {
 	call('lms.lms.api.update_meta_info', {
-		meta_type: type,
+		type: type,
 		route: route,
 		meta_tags: [
 			{ key: 'description', value: meta.description },
@@ -880,10 +729,10 @@ const createHighlightSpan = (color, name, scrollIntoView) => {
 	const span = document.createElement('span')
 	span.className = 'highlighted-text'
 	if (scrollIntoView) {
-		span.style.border = `2px solid ${getColor(color, 400)}`
+		span.style.border = `2px solid ${theme.backgroundColor[color][400]}`
 		span.style.borderRadius = '4px'
 	} else {
-		span.style.backgroundColor = getColor(color, 200)
+		span.style.backgroundColor = theme.backgroundColor[color][200]
 	}
 	span.dataset.name = name
 	return span
@@ -955,10 +804,4 @@ export const decodeEntities = (encodedString) => {
 	const textarea = document.createElement('textarea')
 	textarea.innerHTML = encodedString
 	return textarea.value
-}
-
-export const getColor = (color, shade) => {
-	let theme =
-		localStorage.getItem('theme') == 'light' ? 'lightMode' : 'darkMode'
-	return colorsJSON[theme][color][shade]
 }

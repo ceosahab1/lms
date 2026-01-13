@@ -30,7 +30,9 @@ frappe.ui.form.on("LMS Badge", {
 
 			const user_fields = fields
 				.filter(
-					(df) => df.fieldtype === "Link" && df.options === "User"
+					(df) =>
+						(df.fieldtype === "Link" && df.options === "User") ||
+						df.fieldtype === "Data"
 				)
 				.map(map_for_options)
 				.concat([

@@ -57,7 +57,7 @@ const props = defineProps({
 const evaluations = createListResource({
 	doctype: 'LMS Certificate Request',
 	filters: {
-		evaluator: props.profile.data?.name,
+		evaluator: user.data?.name,
 		status: ['!=', 'Cancelled'],
 	},
 	fields: [

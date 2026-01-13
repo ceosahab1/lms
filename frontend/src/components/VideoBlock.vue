@@ -171,7 +171,7 @@ const showQuizLoader = ref(false)
 const quizLoadTimer = ref(0)
 const currentQuiz = ref(null)
 const nextQuiz = ref({})
-const { settings } = useSettings()
+const { preventSkippingVideos } = useSettings()
 
 const props = defineProps({
 	file: {
@@ -299,7 +299,7 @@ const toggleMute = () => {
 
 const changeCurrentTime = () => {
 	if (
-		settings.data?.prevent_skipping_videos &&
+		preventSkippingVideos.data &&
 		currentTime.value > videoRef.value.currentTime
 	)
 		return
